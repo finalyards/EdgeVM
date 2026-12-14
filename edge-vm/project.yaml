@@ -24,19 +24,14 @@ images:
 
 # System Resources
 #
-cpus: 4
-memory: "8GiB"
+cpus: 6
+  # 6+: agentic development benefits from more cores
+memory: "12GiB"
   # 8GB of RAM needed for Remote Development
   # 12GB of RAM suggested for agentic workflows
 disk: "40GiB"
   # 20GB falls short with Remote Development and ESP-IDF Rust projects
   # If you use multiple ESP-IDF versions (e.g. 5.5.5, 6.0), each takes ~6..8 GB (~/.espressif).
-
-# Marked as: "EXPERIMENTAL" (2.2.0)
-#
-# DISABLED because: We might not actually need it (unlike in, say, web development); there have been some conflict
-#   dialogs in Rust Rover IDE (memory vs. disk content). #undecided
-#mountInotify: true
 
 user:
   name: "lima"
@@ -57,6 +52,14 @@ param:
   #
   #STL_PATH: "{{.Home}}/.lima-provision"
   STL_PATH: "/home/lima/.lima-provision"
+
+  # Swap size within VM
+  #
+  # The author DOES NOT think a VM needs a swap. If you run into out-of-memory guards (e.g. SIGKILL) there's likely
+  # some run-away reason for that in your builds. KEEPING it here for now, as a template on how to enable swap - if you
+  # like to.
+  #
+  #SWAP_SIZE: "4G"
 
 ssh:
   # Note: Variate the port per-project if you need to use multiple Remote Development sessions, simultaneously.
@@ -179,6 +182,13 @@ provision:
       touch "$SENTINEL"
 
   # ESP-IDF + bindgen dependencies
+  #
+  # About ninja-build:
+  #   Ninja is the default build tool for 'esp-idf-sys', but on 'aarch64' (e.g. Apple Silicon) platforms, it
+  #   (0.39.x; Dec'26) falls back to GNU make - which might be slower.
+  #
+  #   To cure this, we explicitly install a system-wide 'ninja'.
+  #
   - mode: system
     #x-name: ESP-IDF + bindgen dependencies
     script: |
@@ -196,7 +206,8 @@ provision:
       log-to-host "apt install ..."
 
       # 'apt-get update' can be omitted
-      apt-get install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make
+      apt-get install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make \
+        ninja-build
 
       touch "$SENTINEL"
 
@@ -255,7 +266,8 @@ provision:
       fi
       log-to-host "Rust support for ESP32-C6 ..."
 
-      #🔵 ESP32-C6 target
+      #🔵 ESP32-C6 target (no_std)
+      # NOTE! For ESP-IDF projects ('std') you do not need this; the VM serves both.
       rustup target add riscv32imac-unknown-none-elf
 
       #🔵 CLI tools ('ldproxy' needed for ESP-IDF builds with 'global')
@@ -334,49 +346,31 @@ provision:
 
       touch "$SENTINEL"
 
-  # Let the host resolve '*.local'; useful for remoted probe-rs / espflash use.
+  # Enable SWAP
   #
-  # NOTE: The author does not really understand this. A simpler solution might exist (tried some; contributions welcome).
-  #
-  # TESTING:
-  #   Within the VM, 'resolvectl status' should show:
-  #     - 'Link 2 (eth0)': 'DNS Domain: ~local'
-  #
-  - mode: system
-    #x-name: DNS resolution for '.local' domain
-    script: |
-      #!/bin/bash
-      set -eux -o pipefail
-
-      SENTINEL="{{.Param.STL_PATH}}/local_domains.1.done"
-      if [ -f "$SENTINEL" ]; then
-        log-to-host "Enabling '.local' domains (skipped)"
-        exit 0
-      fi
-      log-to-host "Enabling '.local' domains ..."
-
-      [ -d /etc/netplan ] || { printf >&2 "No '/etc/netplan'; weird"; false; }
-
-      FN=/etc/netplan/99-mdns-routing.yaml
-
-      cat << 'EOF4' | tee $FN
-      network:
-        version: 2
-        ethernets:
-          eth0:
-            dhcp4: true
-            dhcp4-overrides:
-              use-dns: true
-            nameservers:
-              search: [ "local" ]
-      EOF4
-
-      chmod 600 $FN
-      netplan apply
-
-      # Check that normal DNS still works
-      #ping -c 1 rustup.sh
-      
-      touch "$SENTINEL"
+  # DISABLED. But be welcome to enable it.
+  # tbd. Consider making this conditional, e.g. '0' or '0G' would skip
+  #|- mode: system
+  #|  #x-name: Enable SWAP
+  #|  script: |
+  #|    #!/bin/bash
+  #|    set -eux -o pipefail
+  #|
+  #|    SENTINEL="{{.Param.STL_PATH}}/swap.1.done"
+  #|    if [ -f "$SENTINEL" ]; then
+  #|      log-to-host "enabling swap (skipped)"
+  #|      exit 0
+  #|    fi
+  #|    log-to-host "enabling swap ..."
+  #|
+  #|    if [ ! -f /swapfile ]; then
+  #|      fallocate -l {{.Param.SWAP_SIZE}} /swapfile
+  #|      chmod 600 /swapfile
+  #|      mkswap /swapfile
+  #|      swapon /swapfile
+  #|      echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  #|    fi
+  #|
+  #|    touch "$SENTINEL"
 
 #end

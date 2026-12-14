@@ -150,3 +150,110 @@ $ claude update
 ```
 
 
+
+## Notes
+
+### Copy-paste from the Claude terminal
+
+Claude TUI (Terminal UI) grabs your mouse events. This allows you e.g. to scroll the output via mouse.
+
+However, it also means that you *won't be able to paint text* for copy-pasting.
+
+Do this:
+
+Press and hold `Fn` while painting the text (Apple Terminal). This bypasses mouse event forwarding and you'll be able to copy.
+
+>**Alternative: Cmd + R**
+>
+>![](.images/mouse-reporting.png)
+>
+>You can also switch off the Terminal's mouse event forwarding by `Cmd` + `R` (View / Enable mouse reporting).
+
+
+## Advanced
+
+### Carrying the Claude project state over VMs
+
+Claude Code stores its memory in:
+
+```
+/home/lima/.claude/projects/
+...
+└── -home-lima-ezb-node
+    ├── 1e793267-f927-471f-8920-bf9e48dad755
+    │   └── tool-results
+    │       └── bb3pcgfyb.txt
+    ├── 1e793267-f927-471f-8920-bf9e48dad755.jsonl
+    ├── e80a2127-c151-4274-88e5-9e9a4b8ab0ee
+    │   └── tool-results
+    │       ├── b6gz8r38q.txt
+    │       ├── bc3hbk74q.txt
+    │       ├── bdk1ilbp6.txt
+    │       └── byvnatstb.txt
+    ├── e80a2127-c151-4274-88e5-9e9a4b8ab0ee.jsonl
+    └── memory
+        ├── MEMORY.md
+        ├── project-scope-and-upstream.md
+        └── protocol-notes-in-docs.md
+```
+
+Other worthy paths to save:
+
+```
+/home/lima/.claude/plans/
+```
+
+By default, you'd lose these when switching VM's.
+
+To keep:
+
+- create a host-side place for such info:
+
+	e.g. 
+	- `~/.EdgeVM-state/claude/projects`
+	- `~/.EdgeVM-state/claude/plans`
+	- `~/.EdgeVM-state/claude/skills`
+
+	>Note: Also `settings.json` might be eligible, but Lima VM only shares folders (right).
+	
+	<p/>
+
+	>Note: Claude uses names under such folders. Thus, you can *point multiple VMs* to the same host-side folder. They will likely use different names. 
+
+- exit possible Claude sessions (`/exit`)
+
+- Copy **existing** history to the host-side folders
+
+	```
+	% limactl copy -r edge-vm:/home/lima/.claude/projects ~/.EdgeVM-state/claude/
+	% limactl copy -r edge-vm:/home/lima/.claude/plans ~/.EdgeVM-state/claude/
+	% limactl copy -r edge-vm:/home/lima/.claude/skills ~/.EdgeVM-state/claude/
+	```
+
+- edit the VM's mounts, to include:
+
+	```
+	  - location: "~/.EdgeVM-state/claude/projects"
+	    mountPoint: "{{.Home}}/.claude/projects"
+	    writable: true
+	  - location: "~/.EdgeVM-state/claude/plans"   
+	    mountPoint: "{{.Home}}/.claude/plans"   
+	    writable: true
+	  - location: "~/.EdgeVM-state/claude/skills"  
+	    mountPoint: "{{.Home}}/.claude/skills"  
+	    writable: true
+```
+
+- restart the VM
+
+- continue a Claude session
+
+	```
+	$ ls -al ~/.claude/projects
+	```
+
+	```
+	$ cd {project folder}
+	
+	$ claude --continue
+	```
