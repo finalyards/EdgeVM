@@ -1,30 +1,29 @@
 # yaml-language-server: $schema=none
 #
-# Note: There does not seem to be a schema available for Lima 2.2.0.
+# Note: There is no schema available for Lima 2.2.0.
 #     Until there is one(?), see -> https://github.com/lima-vm/lima/blob/master/templates/default.yaml
 #
 minimumLimaVersion: 2.2.0
 
-# macOS defaults ('vz', 'virtiofs'); leaving as comments not to bother other host OS'es.
+# macOS defaults ('vz', 'virtiofs'); for other OS'es, just comment them out.
 vmType: "vz"
-#|mountType: "virtiofs"
+mountType: "virtiofs"
 
 # See: https://github.com/lima-vm/lima/blob/master/templates/ubuntu-26.04.yaml
 #     - https://github.com/lima-vm/lima/blob/master/templates/_images/ubuntu-26.04.yaml
 #     - https://github.com/lima-vm/lima/blob/master/templates/_default/mounts.yaml
 #
-#base: "template:ubuntu-lts"
 base: "template:_images/ubuntu-lts"
-  # this excludes the default mapping; we do our own
+  # excludes the default mapping; we want proper sandboxing
 
-# Alternatively to 'base':
-#|images:
-#|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
-#|    arch: "aarch64"
-#|
-#|  # NOTE: Intel NOT TESTED
-#|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
-#|    arch: "x86_64"
+#r Alternatively to 'base':
+#r|images:
+#r|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
+#r|    arch: "aarch64"
+#r|
+#r|  # NOTE: Intel NOT TESTED
+#r|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+#r|    arch: "x86_64"
 
 vmOpts:
   vz:
@@ -35,10 +34,10 @@ vmOpts:
 
 # System Resources
 #
-cpus: 4
+cpus: 6
 memory: "8GiB"
-  # NOTE: consider 6GiB, #later tbd.
-disk: "15GiB"
+  # tbd. how did that work?
+disk: "28GiB"
   # OS + Docker: 3.5GB; rest is for locally downloaded images etc.
   #   - 10GiB was too little (with Rust, Cargo, one image: crossimage)
 
@@ -52,7 +51,7 @@ param:
   #
   # Requirements for the path:
   #   - survives restarts ('/tmp/' does not)
-  #   - also the 'lima' user can write to (could be '/var', but need to add the user to 'wheel' group).
+  #   - also the 'lima' user can write to (could be '/var', if you add the user to 'wheel' group).
   #
   # NOTE: Expanding Lima (2.3.0-beta.0) parameters does not seem to be recursive: '{{.Home}}' cannot be used.
   #
@@ -60,6 +59,7 @@ param:
   STL_PATH: "/home/lima/.lima-provision"
 
 ssh:
+  # Port number different from other VM's you'd use simultaneously.
   localPort: 49926
 
 portForwards:
@@ -96,7 +96,7 @@ portForwards:
 #
 # NOTES:
 #   - 'DEBIAN_FRONTEND=noninteractive' matters (for 'system' provisioning). Keep it.
-#   - 'apt-get update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
+#   - 'apt update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
 #
 provision:
   # Prepare provision directory
@@ -104,7 +104,7 @@ provision:
     #x-name: Prepare provision directory
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
       
       STL_PATH="{{.Param.STL_PATH}}"
       mkdir -p "$STL_PATH"
@@ -115,14 +115,13 @@ provision:
   # Prepare user space
   #   - make sure colored command line prompt is there, by copying templates from '/etc/skel/'
   #
-  # NOTE: Losing the shell coloring is (somehow) connected to us not mounting all of host-side directories
-  #     (i.e. sandboxing).
+  # NOTE: Losing the shell coloring is connected to us not mounting all of host-side directories (i.e. sandboxing).
   #
   - mode: user
     #x-name: Prepare user space
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
   
       SENTINEL="{{.Param.STL_PATH}}/user-skel.1.done"
       if [ -f "$SENTINEL" ]; then
@@ -133,6 +132,12 @@ provision:
   
       cp /etc/skel/.bashrc ~/
       cp /etc/skel/.profile ~/
+      
+      # Leave a comment at the end of '.bashrc' - later steps may append to that.
+      cat <<EOF >> ~/.bashrc
+
+      # Added at VM preparation:
+      EOF
   
       touch "$SENTINEL"
 
@@ -153,7 +158,7 @@ provision:
       echo >&2 "docker install ..."
 
       # Add Docker's official GPG key:
-      apt-get install -y ca-certificates curl
+      apt install -y ca-certificates curl
       install -m 0755 -d /etc/apt/keyrings
       curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
       chmod a+r /etc/apt/keyrings/docker.asc
@@ -168,30 +173,10 @@ provision:
         Signed-By: /etc/apt/keyrings/docker.asc
       EOF
 
-      apt-get update
-      apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      apt update
+      apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
       # Allow access without 'sudo'
       usermod -aG docker {{.User}}
 
       touch "$SENTINEL"
-
-  # DID NOT WORK.
-  # This step makes sure 'docker' works as a command, without 'sudo'.
-  #
-  # Note: Change to groups ('docker') does not apply to the user session that _is already open_
-  #     in Lima (and will be used as the initial shell). Also, 'newgrp docker' needs an interactive shell.
-  #
-  #|- mode: user
-  #|  script: |
-  #|    #!/bin/bash
-  #|    set -eu -o pipefail
-  #|
-  #|    # If group 'docker' already active, we're fine
-  #|    if groups | grep -q '\bdocker\b'; then
-  #|      exit 0
-  #|    fi
-  #|
-  #|    echo &>2 "Activating 'docker' group for the user..."
-  #|    # ssh-agent/sshd updates the groups
-  #|    sudo systemctl restart sshd

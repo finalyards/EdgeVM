@@ -40,13 +40,13 @@ user:
 
 param:
   # Expects a certain name for the Raspberry Pi. Override this by '--param PROBE_RS_REMOTE=...'.
-  PROBE_RS_REMOTE: probe-rs@rpi.local
+  PROBE_RS_REMOTE: probe-rs@192.168.1.200
 
   # Where provisioning sentinel files reside
   #
   # Requirements for the path:
   #   - survives restarts ('/tmp/' does not)
-  #   - also the 'lima' user can write to (if we add it to the 'wheel' group, it could write to '/var/...').
+  #   - also the 'lima' user can write to (could be '/var', if you add the user to 'wheel' group).
   #
   # NOTE: Expanding Lima (2.3.0-beta.0) parameters does not seem to be recursive: '{{.Home}}' cannot be used.
   #
@@ -62,7 +62,7 @@ param:
   #SWAP_SIZE: "4G"
 
 ssh:
-  # Note: Variate the port per-project if you need to use multiple Remote Development sessions, simultaneously.
+  # Port number different from other VM's you'd use simultaneously.
   localPort: 49925
 
 portForwards:
@@ -102,7 +102,7 @@ portForwards:
 #
 # NOTES:
 #   - 'DEBIAN_FRONTEND=noninteractive' matters (for 'system' provisioning). Keep it.
-#   - 'apt-get update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
+#   - 'apt update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
 #
 provision:
   # Tool for the provisioning steps to log their progress.
@@ -118,7 +118,7 @@ provision:
   #     the "name" of a provisioning step (could be an optional field?), or "system.{1..}", "user.{1..}" would already help).
   #
   # NOTE: Unlike for modes 'system', 'user', Lima (2.2.0) DOES NOT EXPAND TEMPLATE STRINGS within 'mode: data'.
-  #     Would be welcome if it did...
+  #     Would be welcome if it did. #lima
   #
   # ALSO WELCOME: Way to create a folder (not just a file) from 'mode: data'. Would use that for '{.Param.STL_PATH}'. #lima
   #
@@ -138,19 +138,11 @@ provision:
     #x-name: Prepare provision directory
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
       
       STL_PATH="{{.Param.STL_PATH}}"
       mkdir -p "$STL_PATH"
       chown {{.User}} "$STL_PATH"
-      
-      #|# Allow also 'mode: user' steps to write to '/dev/...'.
-      #|usermod -aG dialout,tty {{.User}}
-      #|
-      #|# udev rule, to "provide 'tty' group access to 'hvc0' device" (google.ai); not sure whether necessary..? tbd.
-      #|echo 'KERNEL=="hvc0", GROUP="tty", MODE="0660"' > /etc/udev/rules.d/99-hvc0-permissions.rules
-      #|udevadm control --reload-rules
-      #|udevadm trigger
       
       log-to-host "Provisioning receipts at: $STL_PATH"
 
@@ -161,7 +153,7 @@ provision:
     #x-name: Prepare user space
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
 
       SENTINEL="{{.Param.STL_PATH}}/user-skel.1.done"
       if [ -f "$SENTINEL" ]; then
@@ -173,8 +165,8 @@ provision:
       cp /etc/skel/.bashrc ~/
       cp /etc/skel/.profile ~/
         
-      # Leave a comment at the end of '.bashrc' - later steps append to that.
-      cat >> ~/.bashrc <<EOF
+      # Leave a comment at the end of '.bashrc' - later steps may append to that.
+      cat <<EOF >> ~/.bashrc
 
       # Added at VM preparation:
       EOF
@@ -193,7 +185,7 @@ provision:
     #x-name: ESP-IDF + bindgen dependencies
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
       export DEBIAN_FRONTEND=noninteractive
 
       # DEV note: Increment '.{1..n}', to force rerun on next 'limactl start', without needing to recreate the VM.
@@ -205,9 +197,8 @@ provision:
       fi
       log-to-host "apt install ..."
 
-      # 'apt-get update' can be omitted
-      apt-get install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make \
-        ninja-build
+      # 'apt update' can be omitted
+      apt install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make ninja-build
 
       touch "$SENTINEL"
 
@@ -216,7 +207,7 @@ provision:
     #x-name: Rust and Cargo (general)
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
 
       SENTINEL="{{.Param.STL_PATH}}/rust_and_cargo.1.done"
       if [ -f "$SENTINEL" ]; then
@@ -257,7 +248,7 @@ provision:
     #x-name: Rust and Cargo (ESP32-C6 specific)
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
 
       SENTINEL="{{.Param.STL_PATH}}/rust_esp32_c6.1.done"
       if [ -f "$SENTINEL" ]; then
@@ -283,7 +274,7 @@ provision:
     #x-name: 'espflash' and 'probe-rs' remoting (clients)
     script: |
       #!/bin/bash
-      set -eux -o pipefail
+      set -eu -o pipefail
       
       # Skip if not configured
       #
@@ -354,7 +345,7 @@ provision:
   #|  #x-name: Enable SWAP
   #|  script: |
   #|    #!/bin/bash
-  #|    set -eux -o pipefail
+  #|    set -eu -o pipefail
   #|
   #|    SENTINEL="{{.Param.STL_PATH}}/swap.1.done"
   #|    if [ -f "$SENTINEL" ]; then

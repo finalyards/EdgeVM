@@ -1,4 +1,4 @@
-# Edge
+# Edge VM
 
 <!--
 ![](.images/icing.png)
@@ -31,16 +31,9 @@ For Rust embedded development; targeting the [ESP32-C6](https://documentation.es
 - `espflash` remoting
 - Embassy
 
-<!-- NOPE
-- USBIP client support
--->
-
 ### [docker-vm](./docker-vm/)
 
 For Docker.
-
->Note: Also check out [Colima](https://colima.run).
-
 
 ### [mini-vm](./mini-vm/)
 
@@ -60,10 +53,11 @@ For cloud development, including:
 - node.js, npm
 -->
 
-You can do your own setups easily, or use these as-is.
 
 
 ## Requirements
+
+EdgeVM is currently only tested on macOS.
 
 - GNU Make (3.81)
 
@@ -74,11 +68,9 @@ You can do your own setups easily, or use these as-is.
 	```
 
 <!-- Developed on:
-- macOS 27
+- macOS 27.2
 - Lima VM 2.3.0
 -->
-
->Currently only tested on macOS.
 
 
 ## Steps
@@ -92,7 +84,7 @@ Below, we start the `edge-vm` virtual machine. The steps are similar for all of 
 ### Create a VM environment
 
 ```
-% make edge
+% make edge   # or: docker
 [...]
 lima@lima-edge-vm:~$ 
 ```
@@ -130,9 +122,9 @@ Add here a couple of paths you'd like to reach, from the Linux VM. The changes a
 >~/Git/ezb-node
 >```
 
-These paths will show up as `/home/lima/SLED` etc.
+These paths will show up as `/home/lima/ezb-node` etc.
 
->**Note:**
+>**Editing an existing VM**
 >
 >The `custom.mounts.list` is intended to be a sticky list of your working folders, for a particular VM. It is only read when a new VM is created.
 >
@@ -140,7 +132,7 @@ These paths will show up as `/home/lima/SLED` etc.
 >
 >- stop the VM: `limactl stop edge-vm`
 >- `limactl edit edge-vm`
->- at the tail of the YAML, edit the list of mounts
+>- at the end of the YAML, edit the list of mounts
 >
 >	```
 >	mounts:
@@ -161,21 +153,6 @@ These paths will show up as `/home/lima/SLED` etc.
 ...
 $ ls	# you can now see your mounted folders
 ```
-
-
-## Extras
-
-The created VM is a safety sandbox. Only the selected folders from your host should be reachable, so you can use this for:
-
-- developing with untrusted third party libraries
-- agentic workflows
-
-See: 
-
-- [`extra/Remote development`](extra/Remote%20development.md)
-- [`extra/Agentic development`](extra/Agentic%20development.md)
-
-The author wishes you find a personalized workflow that matches your goals. 
 
 
 ## Advanced
@@ -219,6 +196,10 @@ As the console output now hints, let the creation run, and then (from host):
 ```
 
 This brings the creation log host-side, and you can excavate it in IDE. 😀
+
+<!-- 
+Note: The above might not be true, any more. If there are no logs / too few, apply `-eox` in the scripts.
+-->
 
 
 <!--
