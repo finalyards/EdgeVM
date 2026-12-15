@@ -16,15 +16,6 @@ mountType: "virtiofs"
 base: "template:_images/ubuntu-lts"
   # excludes the default mapping; we want proper sandboxing
 
-#r Alternatively to 'base':
-#r|images:
-#r|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
-#r|    arch: "aarch64"
-#r|
-#r|  # NOTE: Intel NOT TESTED
-#r|  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
-#r|    arch: "x86_64"
-
 vmOpts:
   vz:
     # [macOS]: Enables compatibility for amd64 containers. Optional.

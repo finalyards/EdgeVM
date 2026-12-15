@@ -128,10 +128,7 @@ provision:
     #x-name: Tool for showing progress
     content: |
       #!/bin/bash
-      # Attempt to write directly to host 'limactl' output. THIS DOES NOT WORK.
-      #echo "[PROVISION] $*" > /dev/hvc0 2>/dev/null || true
       echo "[PROVISION] $*" >&2
-      #echo "[PROVISION] $*" > {{.Param.STL_PATH}}/log  # Templates NOT EXPANDED within 'mode: data' #lima
 
   # Prepare provision directory
   - mode: system
