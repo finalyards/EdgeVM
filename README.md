@@ -212,6 +212,10 @@ error: linker `cc` not found
  = note: No such file or directory (os error 2)
 ```
 
+### Agentic development
+
+See → [docs/Agentic development](docs/Agentic.md).
+
 
 <!--
 ## References

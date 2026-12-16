@@ -15,12 +15,19 @@ mountType: "virtiofs"
 # According to 'google.ai', it's difficult to add the kernel extensions afterwards.
 #
 images:
+  # Updates ~daily; includes the latest packages.
   - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
-    arch: "aarch64"
+
+  # Updates every 1..2 weeks. Will cause larger chunks when 'apt upgrade' done.
+  #|- location: "https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-arm64.img"
+  #|  arch: "aarch64"
 
   # NOTE: Intel NOT TESTED
-  - location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
-    arch: "x86_64"
+  #|- location: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+  #|  arch: "x86_64"
+  #| or..?:
+  #|- location: "https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-amd64.img"
+  #|  arch: "x86_64"
 
 # System Resources
 #
@@ -52,14 +59,6 @@ param:
   #
   #STL_PATH: "{{.Home}}/.lima-provision"
   STL_PATH: "/home/lima/.lima-provision"
-
-  # Swap size within VM
-  #
-  # The author DOES NOT think a VM needs a swap. If you run into out-of-memory guards (e.g. SIGKILL) there's likely
-  # some run-away reason for that in your builds. KEEPING it here for now, as a template on how to enable swap - if you
-  # like to.
-  #
-  #SWAP_SIZE: "4G"
 
 ssh:
   # Port number different from other VM's you'd use simultaneously.
@@ -163,7 +162,10 @@ provision:
       cp /etc/skel/.profile ~/
         
       # Leave a comment at the end of '.bashrc' - later steps may append to that.
-      cat <<EOF >> ~/.bashrc
+      cat <<'EOF' >> ~/.bashrc
+
+      # For e.g. Claude Code
+      PATH="$PATH:~/.local/bin"
 
       # Added at VM preparation:
       EOF
@@ -333,32 +335,5 @@ provision:
       EOF3
 
       touch "$SENTINEL"
-
-  # Enable SWAP
-  #
-  # DISABLED. But be welcome to enable it.
-  # tbd. Consider making this conditional, e.g. '0' or '0G' would skip
-  #|- mode: system
-  #|  #x-name: Enable SWAP
-  #|  script: |
-  #|    #!/bin/bash
-  #|    set -eu -o pipefail
-  #|
-  #|    SENTINEL="{{.Param.STL_PATH}}/swap.1.done"
-  #|    if [ -f "$SENTINEL" ]; then
-  #|      log-to-host "enabling swap (skipped)"
-  #|      exit 0
-  #|    fi
-  #|    log-to-host "enabling swap ..."
-  #|
-  #|    if [ ! -f /swapfile ]; then
-  #|      fallocate -l {{.Param.SWAP_SIZE}} /swapfile
-  #|      chmod 600 /swapfile
-  #|      mkswap /swapfile
-  #|      swapon /swapfile
-  #|      echo '/swapfile none swap sw 0 0' >> /etc/fstab
-  #|    fi
-  #|
-  #|    touch "$SENTINEL"
 
 #end

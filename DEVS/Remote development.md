@@ -1,5 +1,12 @@
 # Remote Development
 
+---
+
+><font color=orange>NOTE!! This is likely aged - RustRover 2026.3.x have Remote Development integrated in the main IDE.
+</font>
+
+---
+
 >This is with Rust Rover. Other IDEs (Visual Code) would work differently.
 
 

@@ -17,14 +17,6 @@ For agentic work, 12GB per VM is a decent amount, 8GB is not. You might need to 
 $ curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-Installs Claude Code in `~/.local/bin/claude`. 
-
-Follow the instructions to:
-
-```
-$ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
-```
-
 Test:
 
 ```
@@ -33,7 +25,7 @@ $ claude --version
 ```
 
 
-## Watershed. Claude Pro vs. Anthropic Console
+## Watershed: Claude Pro vs. Anthropic Console
 
 You can use Claude Code with either of two Anthropic offerings. Their intended audience, cost profile etc. are different but the underlying model(s) are the same.
 
@@ -44,7 +36,7 @@ You can use Claude Code with either of two Anthropic offerings. Their intended a
 
 >There are also other differences. The Anthropic Console is intended for *organisations* with *teams* and multiple users. The Claude Pro is intended for individual users and lacks access management tools.
 
-You may already have one of these. If you don't, pick either.. Instructions on authentication (below) differ based on your choice.
+You may already have one of these. If you don't, pick either. Instructions on authentication (below) differ based on your choice.
 
 ## Common start
 
@@ -82,18 +74,28 @@ Select login method:
 
 ## 1. Claude account with subsciption
 
+You'll get a URL:
+
+```
+https://claude.ai/oauth/authorize?z-IoZqNg0hhDM9d9SqtndxIRZPilt7dKYaLeYpy6VYT6g
+```
+
+<!-- was:
 You'll get a longish URL:
 
 ```
 https://claude.com/cai/oauth/authorize?code=true&client_id=9d1c[...]&redirect_uri=https[...]
 ```
+-->
 
 - Open [claude.ai](https://claude.ai) in a host side browser and log in.
 - Copy-paste the URL to that browser
 
-	>NOTE! The author's setup copied the URL *with newlines* (Nov'26). If you get errors, paste it in a note and remove such.
+	>NOTE! Within a Claude terminal session, **you must press `Fn` in addition to mouse gestures**, for normal marking and copy-paste to work. For example, to copy the URL:
 	>
-	>- `Cmd`-double-clicking (which normally opens a URL in a text window) did not work.
+	>`Fn` + triple-click with mouse; `Cmd`-C.
+	>
+	>Then paste.
 
 	![](.images/claude-enable.png)
 
@@ -114,11 +116,13 @@ https://claude.com/cai/oauth/authorize?code=true&client_id=9d1c[...]&redirect_ur
 
 *...tbd...*
 
+>The author does not use this. Contributions are welcome.
+
 
 ## Session
 
 ```
-$ cd SLED   # any project folder
+$ cd {your project folder}
 ```
 
 ```
@@ -126,29 +130,21 @@ $ claude
 [...]
  Accessing workspace:
 
- /home/lima/idf-embassy
+ /home/lima/abc
 
 
 ```
 
 While teaching to co-work with Claude is something this author is only beginning, here are some early tips:
 
-- Use another conversational AI to plan how to use Claude. It can even suggest prompts, and generally lead the path like someone who already knows it.
-
-- Have two terminals open to the VM: one per Claude, one for your own work.
-
-- Naturally, you can also edit the files host-side, in the IDE, and e.g. use its diff viewer to see the suggested changes.
-
+- Use *another conversational AI* to plan how to use Claude. It can even suggest prompts, and generally lead the path like someone who already knows it.
+- Have *two terminals open* to the VM: one per Claude, one for your own work.
+- Naturally, you can also edit the files host-side, in the IDE, and e.g. use its Git viewer to see the suggested changes.
 
 
 ## Updating `claude` CLI
 
-Updates automatically, or you can:
-
-```
-$ claude update
-```
-
+It automatically sees updates, and suggests you to `/update` to bring them in. 
 
 
 ## Notes
@@ -163,23 +159,19 @@ Do this:
 
 Press and hold `Fn` while painting the text (Apple Terminal). This bypasses mouse event forwarding and you'll be able to copy.
 
->**Alternative: Cmd + R**
->
->![](.images/mouse-reporting.png)
->
 >You can also switch off the Terminal's mouse event forwarding by `Cmd` + `R` (View / Enable mouse reporting).
 
 
-## Advanced
+## Session persistence
 
-### Carrying the Claude project state over VMs
+Agentic coding sessions may last past your VM's lifespan, so it's good for you to know how to make Claude's sessions and memory *persistent* - by storing them on the host filesystem.
 
 Claude Code stores its memory in:
 
 ```
 /home/lima/.claude/projects/
 ...
-└── -home-lima-ezb-node
+└── -home-lima-def	# def = project folder, e.g. `/home/lima/def`
     ├── 1e793267-f927-471f-8920-bf9e48dad755
     │   └── tool-results
     │       └── bb3pcgfyb.txt
@@ -210,36 +202,40 @@ To keep:
 - create a host-side place for such info:
 
 	e.g. 
-	- `~/.EdgeVM-state/claude/projects`
-	- `~/.EdgeVM-state/claude/plans`
-	- `~/.EdgeVM-state/claude/skills`
+	- `~/.VM-state/claude/projects`
+	- `~/.VM-state/claude/plans`
+	- `~/.VM-state/claude/skills`
 
-	>Note: Also `settings.json` might be eligible, but Lima VM only shares folders (right).
-	
+<!-- hidden (but true)
+	>Note: Also `~/.claude/settings.json` might be eligible, but Lima VM only shares folders (right).
 	<p/>
+-->
 
-	>Note: Claude uses names under such folders. Thus, you can *point multiple VMs* to the same host-side folder. They will likely use different names. 
+>Note: Claude uses names under such folders. Thus, you can *point multiple VMs* to the same host-side folder. They will likely use different names. 
 
 - exit possible Claude sessions (`/exit`)
 
 - Copy **existing** history to the host-side folders
 
+	>You can skip this if you haven't yet used `claude` within the VM.
+	
 	```
-	% limactl copy -r edge-vm:/home/lima/.claude/projects ~/.EdgeVM-state/claude/
-	% limactl copy -r edge-vm:/home/lima/.claude/plans ~/.EdgeVM-state/claude/
-	% limactl copy -r edge-vm:/home/lima/.claude/skills ~/.EdgeVM-state/claude/
+	% limactl copy -r edge-vm:/home/lima/.claude/projects ~/.VM-state/claude/
+	% limactl copy -r edge-vm:/home/lima/.claude/skills ~/.VM-state/claude/
 	```
 
-- edit the VM's mounts, to include:
+	NOTE! Merging different VM's Claude folders should work, as long as **you don't use the same project folder in two VM's**. Please find your own way to do the persistence - this is providing an initial setup.
+
+<!-- 'plans' intentionally left to be VM-internal (not persistent).
+-->
+
+- edit the VM's mounts (`limactl edit {vm-name}`), to include:
 
 	```
-	  - location: "~/.EdgeVM-state/claude/projects"
+	  - location: "~/.VM-state/claude/projects"
 	    mountPoint: "{{.Home}}/.claude/projects"
 	    writable: true
-	  - location: "~/.EdgeVM-state/claude/plans"   
-	    mountPoint: "{{.Home}}/.claude/plans"   
-	    writable: true
-	  - location: "~/.EdgeVM-state/claude/skills"  
+	  - location: "~/.VM-state/claude/skills"  
 	    mountPoint: "{{.Home}}/.claude/skills"  
 	    writable: true
 ```
@@ -249,11 +245,12 @@ To keep:
 - continue a Claude session
 
 	```
-	$ ls -al ~/.claude/projects
-	```
-
-	```
 	$ cd {project folder}
 	
 	$ claude --continue
 	```
+
+---
+
+The author continues to experiment with such workflows. If you find good tunings, please share them as a PR. 🌞
+

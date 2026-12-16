@@ -16,6 +16,8 @@ mountType: "virtiofs"
 base: "template:_images/ubuntu-lts"
   # excludes the default mapping
 
+# tbd. Replace 'base:' with 'images:' (from e.g. 'humbug'). More specific; does not clutter the 'limactl edit' YAML.
+
 vmOpts:
   vz:
     # [macOS]: Enables compatibility for amd64 containers. Optional.
@@ -125,7 +127,10 @@ provision:
       cp /etc/skel/.profile ~/
       
       # Leave a comment at the end of '.bashrc' - later steps may append to that.
-      cat <<EOF >> ~/.bashrc
+      cat <<'EOF' >> ~/.bashrc
+
+      # For e.g. Claude Code
+      PATH="$PATH:~/.local/bin"
 
       # Added at VM preparation:
       EOF
@@ -155,7 +160,7 @@ provision:
       chmod a+r /etc/apt/keyrings/docker.asc
 
       # Add the repository:
-      cat <<EOF | sed 's/^ *//' | sudo tee /etc/apt/sources.list.d/docker.sources
+      cat <<EOF | sed 's/^ *//' | tee /etc/apt/sources.list.d/docker.sources
         Types: deb
         URIs: https://download.docker.com/linux/ubuntu
         Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")

@@ -9,19 +9,24 @@ minimumLimaVersion: 2.3.0
 vmType: "vz"
 mountType: "virtiofs"
 
+# By using explicit 'images:', we restrict to just one image (instead of the Lima VM's list of 18, only three of which
+# for our architecture). This is just for simplicity, but also keeps 'limactl edit' easier to comprehend.
+#
 # See: https://github.com/lima-vm/lima/blob/master/templates/ubuntu-26.04.yaml
 #     - https://github.com/lima-vm/lima/blob/master/templates/_images/ubuntu-26.04.yaml
 #     - https://github.com/lima-vm/lima/blob/master/templates/_default/mounts.yaml
 #
-base: "template:_images/ubuntu-lts"
-  # excludes the default mapping
+images:
+  # Updates in ~1..2 weeks intervals.
+  - location: "https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
 
-#|vmOpts:
-#|  vz:
-#|    # [macOS]: Enables compatibility for amd64 containers. Optional.
-#|    rosetta:
-#|      enabled: true
-#|      binfmt: true
+  # Alternative: A dated image. Specific, with checksum.
+  #   Note: These expire "in a few months" so you'll need to keep updating (based on '_images' link) once creating VM's.
+  #
+  #|- location: "https://cloud-images.ubuntu.com/releases/resolute/release-20261129/ubuntu-26.04-server-cloudimg-arm64.img"
+  #|  arch: "aarch64"
+  #|  digest: "sha256:acb311a9343b123eab094ffd2bc21ba29dea96a39d40f24f0aff3feef1492a89"
 
 # System Resources
 #
@@ -106,6 +111,7 @@ provision:
 
   # Prepare user space
   #   - make sure colored command line prompt is there, by copying templates from '/etc/skel/'
+  #   - add '~/.local/bin' to the PATH (default for e.g. Claude Code)
   #
   # NOTE: Losing the shell coloring is connected to us not mounting all of host-side directories (i.e. sandboxing).
   #
@@ -126,17 +132,22 @@ provision:
       cp /etc/skel/.profile ~/
       
       # Leave a comment at the end of '.bashrc' - later steps may append to that.
-      cat <<EOF >> ~/.bashrc
+      cat <<'EOF' >> ~/.bashrc
 
+      # For e.g. Claude Code
+      PATH="$PATH:~/.local/bin"
+  
       # Added at VM preparation:
       EOF
-      
+
+      install -d ~/.local/bin      
       touch "$SENTINEL"
 
   # Docker installation
   # https://docs.docker.com/engine/install/ubuntu/
   #
   - mode: system
+    #x-name: Docker installation
     script: |
       #!/bin/bash
       set -eu -o pipefail
@@ -175,7 +186,11 @@ provision:
 
   # Node.js
   #
-  - mode: system
+  # Keep this pointing to the latest "LTS" version: https://nodejs.org/en/about/previous-releases
+  #   - {log of changes here}
+  #
+  - mode: user
+    #x-name: Node.js installation
     script: |
       #!/bin/bash
       set -eu -o pipefail
@@ -189,9 +204,8 @@ provision:
       echo >&2 "Node.js install ..."
 
       #🟡 Node.js via NodeSource
-      curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
-      apt-get update
-      apt-get install -y nodejs
+      curl -fsSL https://deb.nodesource.com/setup_26.x | sudo bash -
+      sudo apt-get install -y nodejs
       
       #🔵 Enable 'npm -g' without 'sudo'
       install -d "$HOME/.npm-packages"
@@ -209,10 +223,12 @@ provision:
   # Rust + Cargo (incl. WASM)
   #
   - mode: user
+    #x-name: Rust installation
     script: |
       #!/bin/bash
       set -eu -o pipefail
-
+      export DEBIAN_FRONTEND=noninteractive
+      
       SENTINEL="{{.Param.STL_PATH}}/rust.1.done"
       if [ -f "$SENTINEL" ]; then
         echo >&2 "Rust (skipped)"
@@ -220,7 +236,6 @@ provision:
       fi
       echo >&2 "Rust install ..."
 
-      # Yes, we're within 'mode: user' but this should work. WASM needs a linker ('cc')
       sudo apt-get install -y build-essential
 
       #🔵 rustup (Rust, Cargo) + WASM tools
@@ -251,7 +266,8 @@ provision:
 
   # Misc tools
   #
-  - mode: system
+  - mode: user
+    #x-name: Misc tools installation
     script: |
       #!/bin/bash
       set -eu -o pipefail
@@ -264,6 +280,6 @@ provision:
       fi
       echo >&2 "Misc tools ..."
 
-      apt-get install -y just
+      sudo apt-get install -y just
 
       touch "$SENTINEL"
