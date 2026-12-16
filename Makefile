@@ -4,7 +4,7 @@
 #	- limactl
 #
 # Usage:
-#	$ [PROGRESS=1] [LOG_LEVEL=info|debug|warn] make {edge|docker|mini|...}
+#	$ [PROGRESS=1] [LOG_LEVEL=info|debug|warn] make {edge|docker|humbug|...}
 #
 _VM_NAME :=
 _VM_USER := lima
@@ -65,7 +65,7 @@ _CUSTOM_MOUNTS:=$(_VM_NAME)/custom.mounts.list
 #---
 # Shorthands
 #
-edge docker mini:
+edge docker humbug:
 	@$(MAKE) vm _VM_NAME=$@-vm
 
 #---
@@ -155,5 +155,5 @@ clean:
 echo:
 	@echo $(_LIMACTL_FLAGS)
 
-.PHONY: edge docker mini \
+.PHONY: edge docker humbug \
 	vm limactl edit_ssh_config ssh_exists no_prior_vm clean echo

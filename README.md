@@ -189,17 +189,28 @@ Our `Makefile` does not support giving arbitrary names to the VM - this is partl
 
 ### Debugging
 
-As the console output now hints, let the creation run, and then (from host):
+If there are problems, the console output should suggest:
 
 ```
-% limactl shell edge-vm sudo cat /var/log/cloud-init-output.log > xxx.log
+❗ ERROR: Some provisioning step(s) failed! Check logs with: limactl shell edge-vm sudo cat /var/log/cloud-init-output.log
 ```
 
-This brings the creation log host-side, and you can excavate it in IDE. 😀
+Do that. 
 
-<!-- 
-Note: The above might not be true, any more. If there are no logs / too few, apply `-eox` in the scripts.
--->
+```
+$ clear
+$ limactl shell humbug-vm sudo cat /var/log/cloud-init-output.log
+```
+
+>**Hint:** To use the IDE to browse the log, direct it to a file (`> x.log`).
+
+You can then spot an error, like:
+
+```
+error: linker `cc` not found
+ |
+ = note: No such file or directory (os error 2)
+```
 
 
 <!--

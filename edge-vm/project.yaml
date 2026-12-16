@@ -102,7 +102,7 @@ portForwards:
 #
 # NOTES:
 #   - 'DEBIAN_FRONTEND=noninteractive' matters (for 'system' provisioning). Keep it.
-#   - 'apt update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
+#   - 'apt-get update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
 #
 provision:
   # Tool for the provisioning steps to log their progress.
@@ -194,8 +194,8 @@ provision:
       fi
       log-to-host "apt install ..."
 
-      # 'apt update' can be omitted
-      apt install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make ninja-build
+      # 'apt-get update' can be omitted
+      apt-get install -y curl git pkg-config libssl-dev python3 python3-venv cmake build-essential clang make ninja-build
 
       touch "$SENTINEL"
 

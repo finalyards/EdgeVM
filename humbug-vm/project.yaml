@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=none
 #
-# Note: There is no schema available for Lima 2.2.0.
+# Note: There is no schema available for Lima 2.3.0.
 #     Until there is one(?), see -> https://github.com/lima-vm/lima/blob/master/templates/default.yaml
 #
-minimumLimaVersion: 2.2.0
+minimumLimaVersion: 2.3.0
 
 # macOS defaults ('vz', 'virtiofs'); for other OS'es, just comment them out.
 vmType: "vz"
@@ -14,24 +14,24 @@ mountType: "virtiofs"
 #     - https://github.com/lima-vm/lima/blob/master/templates/_default/mounts.yaml
 #
 base: "template:_images/ubuntu-lts"
-  # excludes the default mapping; we want proper sandboxing
+  # excludes the default mapping
 
-vmOpts:
-  vz:
-    # [macOS]: Enables compatibility for amd64 containers. Optional.
-    rosetta:
-      enabled: true
-      binfmt: true
+#|vmOpts:
+#|  vz:
+#|    # [macOS]: Enables compatibility for amd64 containers. Optional.
+#|    rosetta:
+#|      enabled: true
+#|      binfmt: true
 
 # System Resources
 #
 cpus: 6
 memory: "10GiB"
-  # tbd. how did that work?
-disk: "20GiB"
+  # tbd. how did those work?
+disk: "26GiB"
 
 #mountInotify: true
-  # tbd. is that beneficial for... Vite?
+  # tbd. is this needed or beneficial, for 'node.js', Vite?
 
 user:
   name: "lima"
@@ -88,7 +88,7 @@ portForwards:
 #
 # NOTES:
 #   - 'DEBIAN_FRONTEND=noninteractive' matters (for 'system' provisioning). Keep it.
-#   - 'apt update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
+#   - 'apt-get update' is not needed, unless we change the sources (cloudinit has run it for a new instance).
 #
 provision:
   # Prepare provision directory
@@ -150,13 +150,13 @@ provision:
       echo >&2 "docker install ..."
 
       # Add Docker's official GPG key:
-      apt install -y ca-certificates curl
+      apt-get install -y ca-certificates curl
       install -m 0755 -d /etc/apt/keyrings
       curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
       chmod a+r /etc/apt/keyrings/docker.asc
 
       # Add the repository:
-      cat <<EOF | sed 's/^ *//' | sudo tee /etc/apt/sources.list.d/docker.sources
+      cat <<EOF | sed 's/^ *//' | tee /etc/apt/sources.list.d/docker.sources
         Types: deb
         URIs: https://download.docker.com/linux/ubuntu
         Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
@@ -165,40 +165,15 @@ provision:
         Signed-By: /etc/apt/keyrings/docker.asc
       EOF
 
-      apt update
-      apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      apt-get update
+      apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
       # Allow access without 'sudo'
       usermod -aG docker {{.User}}
 
       touch "$SENTINEL"
 
-  # Podman 6 (once available via Ubuntu's normal repository - OR there's a real need for one, e.g. performance tests)
-  #
-  # State (Dec'26):
-  #   - Ubuntu provides 5.x
-  #   - for 6.x -> https://github.com/slazarov/podman-ubuntu/blob/main/README.md
-  #
-  # NOTE: Podman has a RedHat (IBM) background. Not entirely sure I want to deal with it.
-  #
-  #|- mode: system
-  #|  script: |
-  #|    #!/bin/bash
-  #|    set -eu -o pipefail
-  #|    export DEBIAN_FRONTEND=noninteractive
-  #|
-  #|    SENTINEL="{{.Param.STL_PATH}}/podman.1.done"
-  #|    if [ -f "$SENTINEL" ]; then
-  #|      echo >&2 "Podman (skipped)"
-  #|      exit 0
-  #|    fi
-  #|    echo >&2 "Podman ..."
-  #|
-  #|    # ...tbd.
-  #|
-  #|    touch "$SENTINEL"
-
-  # Vite
+  # Node.js
   #
   - mode: system
     script: |
@@ -215,14 +190,24 @@ provision:
 
       #🟡 Node.js via NodeSource
       curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
-      apt update
-      apt install -y nodejs
+      apt-get update
+      apt-get install -y nodejs
       
-      # 🟡Just
-      apt install -y just
+      #🔵 Enable 'npm -g' without 'sudo'
+      install -d "$HOME/.npm-packages"
+      npm config set prefix "$HOME/.npm-packages"
 
+      cat << 'EOF' >> ~/.bashrc
+
+      # npm installed to a custom location
+      #
+      export PATH="$PATH:$HOME/.npm-packages/bin"
+      EOF
+      
       touch "$SENTINEL"
 
+  # Rust + Cargo (incl. WASM)
+  #
   - mode: user
     script: |
       #!/bin/bash
@@ -234,6 +219,9 @@ provision:
         exit 0
       fi
       echo >&2 "Rust install ..."
+
+      # Yes, we're within 'mode: user' but this should work. WASM needs a linker ('cc')
+      sudo apt-get install -y build-essential
 
       #🔵 rustup (Rust, Cargo) + WASM tools
       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- \
@@ -254,20 +242,28 @@ provision:
       CONFIG_TOML=~/.cargo/config.toml
       [ ! -f "$CONFIG_TOML" ] || { printf >&2 "${CONFIG_TOML} already exists"; false; }
   
-      cat <<EOF1 >> $CONFIG_TOML
+      cat <<EOF >> $CONFIG_TOML
       [build]
       target-dir = "{{.Home}}/target"
-      EOF1
-  
-      #🔵 Enable 'npm -g' without 'sudo'
-      install -d "$HOME/.npm-packages"
-      npm config set prefix "$HOME/.npm-packages"
-
-      cat << 'EOF' >> ~/.bashrc
-
-      # npm installed to a custom location
-      #
-      export PATH="$PATH:$HOME/.npm-packages/bin"
       EOF
+  
+      touch "$SENTINEL"
+
+  # Misc tools
+  #
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eu -o pipefail
+      export DEBIAN_FRONTEND=noninteractive
       
+      SENTINEL="{{.Param.STL_PATH}}/misc.1.done"
+      if [ -f "$SENTINEL" ]; then
+        echo >&2 "Misc tools (skipped)"
+        exit 0
+      fi
+      echo >&2 "Misc tools ..."
+
+      apt-get install -y just
+
       touch "$SENTINEL"
