@@ -203,13 +203,11 @@ To keep:
 
 	e.g. 
 	- `~/.VM-state/claude/projects`
-	- `~/.VM-state/claude/plans`
 	- `~/.VM-state/claude/skills`
 
-<!-- hidden (but true)
-	>Note: Also `~/.claude/settings.json` might be eligible, but Lima VM only shares folders (right).
-	<p/>
--->
+	<!-- #hidden
+	>Note: Also `~/.claude/settings.json` might be eligible, but Lima VM only shares folders.
+	-->
 
 >Note: Claude uses names under such folders. Thus, you can *point multiple VMs* to the same host-side folder. They will likely use different names. 
 
