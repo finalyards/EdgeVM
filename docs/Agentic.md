@@ -191,9 +191,7 @@ Claude Code stores its memory in:
 
 Other worthy paths to save:
 
-```
-/home/lima/.claude/plans/
-```
+- `/home/lima/.claude/skills/`
 
 By default, you'd lose these when switching VM's.
 
@@ -209,11 +207,13 @@ To keep:
 	>Note: Also `~/.claude/settings.json` might be eligible, but Lima VM only shares folders.
 	-->
 
->Note: Claude uses names under such folders. Thus, you can *point multiple VMs* to the same host-side folder. They will likely use different names. 
+>Note: Claude uses names under such folders. You can *point multiple VMs* to the same host-side folder, but if you plan to launch *multiple VM's* with the same path (e.g. working on a monorepo with two different toolchains) it may be best to have separate host-side folders.
 
 - exit possible Claude sessions (`/exit`)
 
 - Copy **existing** history to the host-side folders
+
+	This needs to be done while the VM is running.
 
 	>You can skip this if you haven't yet used `claude` within the VM.
 	
@@ -222,7 +222,7 @@ To keep:
 	% limactl copy -r edge-vm:/home/lima/.claude/skills ~/.VM-state/claude/
 	```
 
-	NOTE! Merging different VM's Claude folders should work, as long as **you don't use the same project folder in two VM's**. Please find your own way to do the persistence - this is providing an initial setup.
+	NOTE! Merging different VM's Claude folders should work, as long as **you don't use the same folder name in two VM's**. See below for further hints - and please find your own way to do the persistence - this is providing an initial setup.
 
 <!-- 'plans' intentionally left to be VM-internal (not persistent).
 -->
@@ -236,7 +236,7 @@ To keep:
 	  - location: "~/.VM-state/claude/skills"  
 	    mountPoint: "{{.Home}}/.claude/skills"  
 	    writable: true
-```
+	```
 
 - restart the VM
 
@@ -247,6 +247,42 @@ To keep:
 	
 	$ claude --continue
 	```
+
+
+## Working with a monorepo
+
+If you have a use case which involves *multiple agents* on the *same path* (which becomes their Claude cache key for `projects`), the above arrangement fails.
+
+The author does this, instead:
+
+- uses [git worktree](https://git-scm.com/docs/git-worktree) for separating the different aspects of the repo, *already on host side*:
+
+	|folder|branch|Agent's focus|
+	|---|---|---|
+	|`Aerie`|`main`|
+	|`Aerie.server`|`server`|server development: `stable` Rust, PC|
+	|`Aerie.edge`|`edge`|embedded firmware: `nightly` Rust, ESP32-C6 devkit|
+
+	While the same agent could possibly do both server and edge development, without choking, it's easier for humans to keep such sub-domains separate. There is nothing in this arrangement that disallows changes from creeping to the "neighbouring" side - or dealing with common files. It's just three manifestations of three separate git branches, all at once.
+	
+The *side effect* of this is that now the host folder can be mounted as `~/Aerie.server` and `~/Aerie.edge` - creating different Claude cache keys and thus, keeping collisions from happening.
+
+
+## VM-wide Claude settings
+
+Here's a suggestion for global (all projects) settings:
+
+`~/.claude/settings.json`
+
+```
+{
+  "theme": "auto",
+  "enabledPlugins": {
+    "cc-plugin-plan@builtin": false
+  },
+  "defaultMode": "plan"
+}
+```
 
 ---
 
